@@ -387,6 +387,12 @@ function PackagesPage() {
           {form.service_type === "made_to_order" && (
             <label className="adm-check"><input type="checkbox" checked={form.popup_available} onChange={(e) => set("popup_available", e.target.checked)} /> Also sold at pop-up events</label>
           )}
+          {form.service_type === "event" && (
+            <label>Hours of service included
+              <input type="number" step="0.5" min="0" value={form.service_hours} placeholder="e.g. 2" onChange={(e) => set("service_hours", e.target.value)} />
+              <small className="adm-hint">Used for the booking's service time and the service agreement.</small>
+            </label>
+          )}
           <label className="adm-check"><input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} /> Active (can be used in sales)</label>
           <label className="adm-check"><input type="checkbox" checked={form.show_on_website} onChange={(e) => set("show_on_website", e.target.checked)} /> Show on the website (Packages page and booking form)</label>
           <div className="adm-wide" style={{ display: "grid", gap: 14, padding: 14, border: "1px solid var(--adm-line)", borderRadius: 8 }}>
