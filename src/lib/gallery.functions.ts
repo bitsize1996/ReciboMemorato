@@ -174,7 +174,7 @@ export const listEventMedia = createServerFn({ method: "GET" })
       return {
         id: media.id,
         name: media.name,
-        thumbUrl: media.thumb_url ?? full,
+        thumbUrl: media.thumb_url ?? (media.full_url ? full : `${proxy}&thumb=1`),
         fullUrl: full,
         downloadUrl: media.download_enabled ? `${proxy}&dl=1` : null,
         width: media.width,

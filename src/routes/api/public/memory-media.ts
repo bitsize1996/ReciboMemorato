@@ -12,6 +12,8 @@ export const Route = createFileRoute("/api/public/memory-media")({
         const url = new URL(request.url);
         const id = url.searchParams.get("id");
         const wantsDownload = url.searchParams.get("dl") === "1";
+        // Grid previews ask for a small version so the gallery loads fast.
+        const wantsThumb = url.searchParams.get("thumb") === "1" && !wantsDownload;
         if (!id) return new Response("Not found", { status: 404 });
 
         // Looked up on the server so the public database key never needs to read Drive file ids.
@@ -41,8 +43,22 @@ export const Route = createFileRoute("/api/public/memory-media")({
           return Response.redirect(media.full_url, 302);
         }
 
-        const { isDriveConfigured, fetchDriveFile } = await import("@/lib/gallery/drive.server");
+        const { isDriveConfigured, fetchDriveFile, fetchDriveThumbnail } = await import("@/lib/gallery/drive.server");
         if (!isDriveConfigured()) return new Response("Unavailable", { status: 503 });
+
+        if (wantsThumb && !String(media.mime_type ?? "").startsWith("video/")) {
+          const thumb = await fetchDriveThumbnail(media.drive_file_id, 800);
+          if (thumb) {
+            return new Response(thumb.body, {
+              status: 200,
+              headers: {
+                "content-type": thumb.headers.get("content-type") ?? "image/jpeg",
+                "cache-control": "public, max-age=300, stale-while-revalidate=3600",
+              },
+            });
+          }
+          // No preview from Google: fall through and send the original.
+        }
 
         const upstream = await fetchDriveFile(media.drive_file_id, request.headers.get("range"));
         if (!upstream.ok || !upstream.body) {

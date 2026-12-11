@@ -34,6 +34,29 @@ export async function fetchDriveFile(fileId: string, range?: string | null): Pro
 }
 
 /**
+ * A small preview of a photo, made by Google (much lighter than the original).
+ * `size` is the longest side in pixels. Returns null when Google has no preview.
+ */
+export async function fetchDriveThumbnail(fileId: string, size: number): Promise<Response | null> {
+  try {
+    const params = new URLSearchParams({ fields: "thumbnailLink", supportsAllDrives: "true" });
+    const info = await fetch(`${GATEWAY}/files/${encodeURIComponent(fileId)}?${params.toString()}`, {
+      headers: gatewayHeaders(),
+    });
+    if (!info.ok) return null;
+    const { thumbnailLink } = (await info.json()) as { thumbnailLink?: string };
+    if (!thumbnailLink) return null;
+    const sized = /=s\d+/.test(thumbnailLink)
+      ? thumbnailLink.replace(/=s\d+(-c)?/, `=s${size}`)
+      : `${thumbnailLink}=s${size}`;
+    const image = await fetch(sized);
+    return image.ok && image.body ? image : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Lists every image/GIF in a Drive folder. Used only by the owner-side sync,
  * never by public pages — nothing here reaches the browser.
  */

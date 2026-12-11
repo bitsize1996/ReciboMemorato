@@ -383,6 +383,10 @@ h1 em, h2 em { color: var(--primary); font-family: var(--font-serif); font-weigh
 .media-tile { position: relative; display: block; width: 100%; margin: 0 0 16px; padding: 0; border: 0; background: var(--muted); cursor: zoom-in; break-inside: avoid; }
 .media-tile img { display: block; width: 100%; height: auto; transition: opacity .3s; }
 .media-tile:hover img { opacity: .82; }
+.media-masonry { display: grid; gap: 16px; align-items: start; }
+.media-masonry-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.media-masonry .media-tile { margin: 0; overflow: hidden; }
+@media (max-width: 700px) { .media-masonry, .media-masonry-col { gap: 10px; } }
 .media-skeleton { height: 240px; animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
 .gallery-more { margin-top: 28px; text-align: center; }
