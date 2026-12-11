@@ -20,22 +20,14 @@ function useColumnCount() {
   return count;
 }
 
-/** Height of a tile relative to its width; a portrait guess when the size is unknown. */
-const ratio = (item: MediaItem) => (item.width && item.height ? item.height / item.width : 4 / 3);
-
 /**
- * Places each photo in the shortest column, in order. New photos only ever go
- * at the bottom, so nothing already on screen jumps around when more load.
+ * Deals the photos across the columns like cards, left to right:
+ * 1 2 3 4 on the first row, 5 6 7 8 on the next, and so on.
+ * New photos only ever go at the bottom, so nothing on screen jumps around.
  */
 function arrange(items: MediaItem[], columns: number) {
   const cols: { item: MediaItem; index: number }[][] = Array.from({ length: columns }, () => []);
-  const heights = new Array<number>(columns).fill(0);
-  items.forEach((item, index) => {
-    let target = 0;
-    for (let c = 1; c < columns; c += 1) if (heights[c]! < heights[target]! - 0.01) target = c;
-    cols[target]!.push({ item, index });
-    heights[target]! += ratio(item) + 0.06;
-  });
+  items.forEach((item, index) => cols[index % columns]!.push({ item, index }));
   return cols;
 }
 
