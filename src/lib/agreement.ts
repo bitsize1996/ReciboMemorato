@@ -420,5 +420,10 @@ export const BOOKING_FIELDS: [keyof AgreementTerms, string][] = [
 /** Which booking details differ between a saved agreement and the booking as it is now. */
 export function bookingChanges(fresh: AgreementTerms, saved: Partial<AgreementTerms>): [keyof AgreementTerms, string][] {
   // Fields an older saved agreement never had are filled in from the booking anyway, so they don't count as changes.
-  return BOOKING_FIELDS.filter(([key]) => key in saved && String(fresh[key] ?? "") !== String(saved[key] ?? ""));
+  // A transportation fee added after saving counts as a change even on agreements saved before the fee existed.
+  return BOOKING_FIELDS.filter(
+    ([key]) =>
+      (key in saved || (key === "transportFee" && Boolean(fresh.transportFee))) &&
+      String(fresh[key] ?? "") !== String(saved[key] ?? ""),
+  );
 }
