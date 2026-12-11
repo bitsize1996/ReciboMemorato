@@ -1,4 +1,4 @@
-import { n } from "./finance";
+import { addonLabel, isTransport, n } from "./finance";
 
 /** Everything written in the service agreement. All of it can be changed per booking. */
 export interface AgreementTerms {
@@ -178,13 +178,13 @@ export function termsFromSale(
 ): AgreementTerms {
   const addons = sale.sale_addons ?? [];
   const total = n(sale.selling_price) + addons.reduce((a, x) => a + n(x.total_price), 0) - n(sale.discount);
-  const label = [sale.package_name_snapshot ?? "Photobooth service", ...addons.map((a) => a.name_snapshot)].join(" + ");
+  const label = [sale.package_name_snapshot ?? "Photobooth service", ...addons.filter((a) => !isTransport(a.name_snapshot)).map((a) => a.name_snapshot)].join(" + ");
   const hasMagnet = /magnet/i.test(label);
   const base = { ...DEFAULT_TERMS, ...(defaults ?? {}) };
   const hours = n(sale.service_hours);
   const inclusions = [
     ...splitList(sale.packages?.included_services),
-    ...addons.map((a) => `Add-on: ${a.name_snapshot}${n(a.quantity) > 1 ? ` × ${n(a.quantity)}` : ""}`),
+    ...addons.map((a) => `${addonLabel(a.name_snapshot)}${n(a.quantity) > 1 ? ` × ${n(a.quantity)}` : ""}`),
   ].join("\n");
   const overtimeOptions = extensionLines(extensions);
   // The plain extra hour (no magnets) is this package's basic overtime rate.

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { supabase } from "@/integrations/supabase/client";
-import { n, peso, saleCode, statusLabel } from "./finance";
+import { isTransport, n, peso, saleCode, statusLabel } from "./finance";
 import { inquiryCode, type InquiryRow } from "./inquiries";
 import { paymentSummary } from "./invoice-pdf";
 
@@ -89,9 +89,10 @@ export function invoiceMessage(sale: SaleLike, brand: string, paymentInstruction
         ]
       : [sale.booking_date ? `Date of sale: ${sale.booking_date}` : ""]),
     `Package: ${sale.package_name_snapshot ?? "Photobooth service"}${n(sale.quantity) > 1 ? ` × ${n(sale.quantity)}` : ""} — ${peso(sale.selling_price)}`,
-    ...(addons.length > 0
-      ? ["Add-ons:", ...addons.map((a) => `  • ${a.name_snapshot}${n(a.quantity) > 1 ? ` × ${n(a.quantity)}` : ""} — ${peso(a.total_price)}`)]
+    ...(addons.some((a) => !isTransport(a.name_snapshot))
+      ? ["Add-ons:", ...addons.filter((a) => !isTransport(a.name_snapshot)).map((a) => `  • ${a.name_snapshot}${n(a.quantity) > 1 ? ` × ${n(a.quantity)}` : ""} — ${peso(a.total_price)}`)]
       : []),
+    ...addons.filter((a) => isTransport(a.name_snapshot)).map((a) => `${a.name_snapshot}: ${peso(a.total_price)}`),
     "",
     `Total: ${peso(total)}`,
     n(sale.discount) > 0 ? `(includes a discount of ${peso(sale.discount)})` : "",

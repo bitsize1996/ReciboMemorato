@@ -202,3 +202,9 @@ export function salesByType(
   }
   return [...map.values()].filter((entry) => entry.count > 0);
 }
+
+/** Optional transportation charge for events outside Victoria, stored as an extra line on the sale. */
+export const TRANSPORT_NAME = "Transportation fee (outside Victoria)";
+export const isTransport = (name: string | null | undefined) => /^transportation/i.test(name ?? "");
+/** How an extra line is named on invoices: "Add-on: …", except for transportation. */
+export const addonLabel = (name: string) => (isTransport(name) ? name : `Add-on: ${name}`);

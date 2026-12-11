@@ -1,11 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { n, peso, saleCode, statusLabel } from "@/lib/finance";
+import { TRANSPORT_NAME, addonLabel, isTransport, n, peso, saleCode, statusLabel } from "@/lib/finance";
 import { downloadInvoicePdf, invoiceDataFromSale } from "@/lib/invoice-pdf";
 import { brandName, copyText, gmailComposeUrl, invoiceMessage, useBusinessInfo } from "@/lib/messages";
 import { siteSettingsQuery } from "@/lib/site.functions";
@@ -20,6 +20,10 @@ function Invoice() {
   const biz = useBusinessInfo();
   const site = useQuery(siteSettingsQuery);
   const [note, setNote] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const [transportOn, setTransportOn] = useState(false);
+  const [transportAmount, setTransportAmount] = useState("");
+  const [savingTransport, setSavingTransport] = useState(false);
   const q = useQuery({
     queryKey: ["biz", "sale", saleId, "invoice"],
     queryFn: async () => {
@@ -34,6 +38,36 @@ function Invoice() {
       }) | null;
     },
   });
+  // Fill the transportation box from what's saved on the sale.
+  const savedTransport = q.data?.sale_addons?.find((a) => isTransport(a.name_snapshot));
+  useEffect(() => {
+    setTransportOn(Boolean(savedTransport));
+    setTransportAmount(savedTransport ? String(n(savedTransport.unit_price_snapshot)) : "");
+  }, [savedTransport?.id, savedTransport?.unit_price_snapshot]);
+
+  async function saveTransport() {
+    const amount = transportOn ? n(transportAmount) : 0;
+    setSavingTransport(true);
+    let error: { message: string } | null = null;
+    if (amount > 0 && savedTransport) {
+      ({ error } = await (supabase as any).from("sale_addons").update({ unit_price_snapshot: amount }).eq("id", savedTransport.id));
+    } else if (amount > 0) {
+      ({ error } = await (supabase as any).from("sale_addons").insert({
+        sale_id: saleId, addon_id: null, name_snapshot: TRANSPORT_NAME,
+        unit_price_snapshot: amount, quantity: 1, unit_cost_snapshot: 0,
+      }));
+    } else if (savedTransport) {
+      ({ error } = await (supabase as any).from("sale_addons").delete().eq("id", savedTransport.id));
+    }
+    setSavingTransport(false);
+    if (error) {
+      setNote(`Could not save the transportation fee: ${error.message}`);
+      return;
+    }
+    setNote(amount > 0 ? `Transportation fee of ${peso(amount)} added to the total.` : "Transportation fee removed.");
+    await qc.invalidateQueries({ queryKey: ["biz"] });
+  }
+
   if (q.isPending) return <div className="adm-page"><p>Loading…</p></div>;
   if (!q.data) return <div className="adm-page"><p>Sale not found.</p></div>;
   const s = q.data;
@@ -71,6 +105,29 @@ function Invoice() {
         </div>
       </div>
       {note ? <p className="adm-hint inv-noprint">{note}</p> : null}
+      <div className="adm-card inv-noprint" style={{ marginBottom: 16, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+        <label className="adm-check" style={{ margin: 0 }}>
+          <input type="checkbox" checked={transportOn} onChange={(e) => setTransportOn(e.target.checked)} />
+          Add transportation fee (event outside Victoria)
+        </label>
+        {transportOn ? (
+          <label style={{ display: "flex", gap: 8, alignItems: "center", margin: 0 }}>
+            Amount ₱
+            <input
+              type="number" min="0" step="50" inputMode="decimal" value={transportAmount}
+              placeholder="e.g. 500" style={{ width: 120 }}
+              onChange={(e) => setTransportAmount(e.target.value)}
+            />
+          </label>
+        ) : null}
+        <Button
+          variant="outline"
+          onClick={saveTransport}
+          disabled={savingTransport || (transportOn ? n(transportAmount) <= 0 && !savedTransport : !savedTransport) || (transportOn && savedTransport !== undefined && n(transportAmount) === n(savedTransport.unit_price_snapshot))}
+        >
+          {savingTransport ? "Saving…" : transportOn ? (savedTransport ? "Update fee" : "Add to invoice") : "Remove fee"}
+        </Button>
+      </div>
       <article className="inv-sheet">
         <header className="inv-top">
           <div><strong className="inv-brand">{brandUpper}</strong><div className="inv-muted">{tagline}</div></div>
@@ -88,7 +145,7 @@ function Invoice() {
           <tbody>
             <tr><td>{s.package_name_snapshot ?? "Photobooth service"}</td><td>{s.quantity}</td><td>{peso(unit)}</td><td>{peso(s.selling_price)}</td></tr>
             {addonLines.map((a) => (
-              <tr key={a.id}><td>Add-on: {a.name_snapshot}</td><td>{n(a.quantity)}</td><td>{peso(a.unit_price_snapshot)}</td><td>{peso(a.total_price)}</td></tr>
+              <tr key={a.id}><td>{addonLabel(a.name_snapshot)}</td><td>{n(a.quantity)}</td><td>{peso(a.unit_price_snapshot)}</td><td>{peso(a.total_price)}</td></tr>
             ))}
           </tbody>
         </table>

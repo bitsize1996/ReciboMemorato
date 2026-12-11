@@ -1,4 +1,4 @@
-import { n, peso, saleCode, statusLabel } from "./finance";
+import { addonLabel, n, peso, saleCode, statusLabel } from "./finance";
 
 /** Everything printed on an invoice. */
 export interface InvoiceData {
@@ -98,7 +98,7 @@ export function invoiceDataFromSale(
         amount: n(sale.selling_price),
       },
       ...addons.map((a) => ({
-        description: `Add-on: ${a.name_snapshot}`,
+        description: addonLabel(a.name_snapshot),
         qty: n(a.quantity),
         unit: n(a.unit_price_snapshot),
         amount: n(a.total_price),
