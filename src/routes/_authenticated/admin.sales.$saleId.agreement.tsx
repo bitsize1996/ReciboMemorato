@@ -281,7 +281,8 @@ function AgreementPage() {
           <section className="adm-card adm-form">
             <h2>Package and payment</h2>
             {field("Package shown on the agreement", "packageLabel", { wide: true })}
-            {field("Total package rate (₱)", "totalRate", { type: "number" })}
+            {field("Total amount due (₱, transportation included)", "totalRate", { type: "number" })}
+            {field("Transportation fee (₱)", "transportFee", { type: "number", placeholder: "Leave empty if none" })}
             {field("Reservation fee (₱)", "reservationFee", { type: "number" })}
             {field("Downpayment received so far (₱)", "amountPaid", { type: "number", placeholder: "Leave empty if nothing paid yet" })}
             {n(s["amount_paid"]) > 0 ? (

@@ -15,7 +15,10 @@ export interface AgreementTerms {
   packageLabel: string;
   /** What the package includes, one item per line. */
   inclusions: string;
+  /** Total amount the client pays, transportation included. */
   totalRate: string;
+  /** Optional transportation fee for events outside Victoria (already part of totalRate). */
+  transportFee?: string;
   reservationFee: string;
   /** Downpayment already received for this booking. */
   amountPaid: string;
@@ -182,9 +185,10 @@ export function termsFromSale(
   const hasMagnet = /magnet/i.test(label);
   const base = { ...DEFAULT_TERMS, ...(defaults ?? {}) };
   const hours = n(sale.service_hours);
+  const transport = addons.filter((a) => isTransport(a.name_snapshot)).reduce((a, x) => a + n(x.total_price), 0);
   const inclusions = [
     ...splitList(sale.packages?.included_services),
-    ...addons.map((a) => `${addonLabel(a.name_snapshot)}${n(a.quantity) > 1 ? ` × ${n(a.quantity)}` : ""}`),
+    ...addons.filter((a) => !isTransport(a.name_snapshot)).map((a) => `${addonLabel(a.name_snapshot)}${n(a.quantity) > 1 ? ` × ${n(a.quantity)}` : ""}`),
   ].join("\n");
   const overtimeOptions = extensionLines(extensions);
   // The plain extra hour (no magnets) is this package's basic overtime rate.
@@ -204,6 +208,7 @@ export function termsFromSale(
     packageLabel: label,
     inclusions,
     totalRate: String(total),
+    transportFee: transport > 0 ? String(transport) : "",
     amountPaid: n(sale.amount_paid) > 0 ? String(n(sale.amount_paid)) : "",
     paymentDetails: (paymentDetails ?? "").trim(),
     overtimeOptions,
@@ -244,7 +249,14 @@ export function agreementBlocks(t: AgreementTerms): Block[] {
   }
 
   section("Payment");
-  paragraph(`Total Package Rate: **${money(t.totalRate)}**${t.packageLabel ? ` (${t.packageLabel})` : ""}`);
+  const transport = n(t.transportFee);
+  if (transport > 0) {
+    paragraph(`Package Rate: ${money(n(t.totalRate) - transport)}${t.packageLabel ? ` (${t.packageLabel})` : ""}`);
+    paragraph(`Transportation Fee (outside Victoria): ${money(transport)}`);
+    paragraph(`Total Amount Due: **${money(t.totalRate)}**`);
+  } else {
+    paragraph(`Total Package Rate: **${money(t.totalRate)}**${t.packageLabel ? ` (${t.packageLabel})` : ""}`);
+  }
   paragraph("Payment Terms:");
   bullet(`${money(reservation)} reservation fee to confirm the booking`);
   if (paid > 0 && balance <= 0) bullet(`**Payment received: ${money(paid)}** — fully paid, no balance due`);
@@ -400,6 +412,7 @@ export const BOOKING_FIELDS: [keyof AgreementTerms, string][] = [
   ["packageLabel", "package"],
   ["inclusions", "package inclusions"],
   ["totalRate", "total rate"],
+  ["transportFee", "transportation fee"],
   ["amountPaid", "amount paid"],
   ["overtimeOptions", "overtime rates"],
 ];
