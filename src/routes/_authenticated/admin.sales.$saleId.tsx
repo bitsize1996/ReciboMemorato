@@ -13,7 +13,7 @@ import { computeSaleEdit } from "@/lib/sale-edit";
 import { saleExpensesFromPackage } from "@/lib/pricing";
 import { usePackages } from "@/lib/admin-data";
 import { siteSettingsQuery } from "@/lib/site.functions";
-import { EXPENSE_CATEGORIES, PAYMENT_STATUSES, n, pct, peso, saleCode, saleTotals, statusLabel, saleTypeLabel, SALE_TYPES, saleTypeOfPackage } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, PAYMENT_STATUSES, TRANSPORT_NAME, isTransport, n, pct, peso, saleCode, saleTotals, statusLabel, saleTypeLabel, SALE_TYPES, saleTypeOfPackage } from "@/lib/finance";
 import { useServerFn } from "@tanstack/react-start";
 import { syncSaleToGoogle } from "@/lib/calendar.functions";
 
@@ -21,6 +21,7 @@ type EditForm = {
   customer_name: string; customer_contact: string; customer_email: string; sale_type: string; booking_date: string;
   event_name: string; event_theme: string; event_venue: string; backdrop: string; event_date: string; event_time: string;
   service_hours: string; package_id: string; quantity: string; unit_price: string; discount: string; notes: string;
+  transport: string;
   rescale: boolean; resetFromPackage: boolean;
 };
 
@@ -115,6 +116,9 @@ function SaleDetail() {
     setMat(null); setErr(null); refresh();
   }
 
+  // Optional transportation fee for events outside Victoria, kept as an extra line on the sale.
+  const savedTransport = s.sale_addons?.find((a) => isTransport(a.name_snapshot));
+
   function startEdit() {
     setErr(null);
     setEdit({
@@ -135,6 +139,7 @@ function SaleDetail() {
       unit_price: String(Math.round((n(s.selling_price) / (n(s.quantity) || 1)) * 100) / 100),
       discount: String(s.discount ?? 0),
       notes: s.notes ?? "",
+      transport: savedTransport ? String(n(savedTransport.unit_price_snapshot)) : "",
       rescale: true,
       resetFromPackage: false,
     });
@@ -147,6 +152,7 @@ function SaleDetail() {
     const pkg = allPackages.data?.find((x) => x.id === edit.package_id);
     const packageChanged = (edit.package_id || null) !== (s.package_id || null);
     const reset = packageChanged && edit.resetFromPackage && Boolean(pkg);
+    const newTransport = edit.sale_type === "event" ? Math.max(0, n(edit.transport)) : 0;
     // The total is the price per item times the quantity.
     const editQty = Math.max(1, Math.round(n(edit.quantity)) || 1);
     const result = computeSaleEdit({
@@ -154,7 +160,7 @@ function SaleDetail() {
       next: { quantity: editQty, selling_price: Math.round(n(edit.unit_price) * editQty * 100) / 100, discount: edit.discount },
       resetPackagePrice: null,
       reprice: false,
-      addonsTotal: t.addons,
+      addonsTotal: t.addons - n(savedTransport?.total_price) + newTransport,
     });
     const oldQty = n(s.quantity) || 1;
     const newQty = result.quantity;
@@ -187,6 +193,23 @@ function SaleDetail() {
 
     const { error } = await supabase.from("sales").update(patch as never).eq("id", s.id);
     if (error) return setErr(error.message);
+
+    // Add, change or remove the transportation fee.
+    const addonsTable = (supabase as any).from("sale_addons");
+    let transportError: { message: string } | null = null;
+    if (newTransport > 0 && savedTransport) {
+      if (newTransport !== n(savedTransport.unit_price_snapshot)) {
+        ({ error: transportError } = await addonsTable.update({ unit_price_snapshot: newTransport }).eq("id", savedTransport.id));
+      }
+    } else if (newTransport > 0) {
+      ({ error: transportError } = await addonsTable.insert({
+        sale_id: s.id, addon_id: null, name_snapshot: TRANSPORT_NAME,
+        unit_price_snapshot: newTransport, quantity: 1, unit_cost_snapshot: 0,
+      }));
+    } else if (savedTransport) {
+      ({ error: transportError } = await addonsTable.delete().eq("id", savedTransport.id));
+    }
+    if (transportError) return setErr(`Saved, but the transportation fee could not be saved: ${transportError.message}`);
 
     if (reset && pkg) {
       // Start the materials and package costs again from the new package.
@@ -401,6 +424,13 @@ function SaleDetail() {
             <small className="adm-hint">Worked out for you from the price per item and the quantity.</small>
           </label>
           <label>Discount (₱)<input type="number" step="0.01" min="0" value={edit.discount} onChange={(e) => setEdit({ ...edit, discount: e.target.value })} /></label>
+          {edit.sale_type === "event" && (
+            <label>
+              Transportation fee (₱)
+              <input type="number" step="1" min="0" value={edit.transport} placeholder="0 = none" onChange={(e) => setEdit({ ...edit, transport: e.target.value })} />
+              <small className="adm-hint">Optional, for events outside Victoria. Added to the amount the customer pays.</small>
+            </label>
+          )}
           <label className="adm-wide">Notes<textarea value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
 
           {(Math.max(1, Math.round(n(edit.quantity)) || 1) !== (n(s.quantity) || 1)) && (
@@ -469,7 +499,8 @@ function SaleDetail() {
         <h2>Revenue</h2>
         <dl className="adm-dl">
           <dt>Package</dt><dd>{peso(s.selling_price)}</dd>
-          {(s.sale_addons?.length ?? 0) > 0 && <><dt>Add-ons</dt><dd>+ {peso(t.addons)}</dd></>}
+          {t.addons - n(savedTransport?.total_price) > 0 && <><dt>Add-ons</dt><dd>+ {peso(t.addons - n(savedTransport?.total_price))}</dd></>}
+          {savedTransport && <><dt>Transportation</dt><dd>+ {peso(savedTransport.total_price)}</dd></>}
           <dt>Discount</dt><dd>− {peso(s.discount)}</dd>
           <dt><strong>Net revenue</strong></dt><dd><strong>{peso(t.netRevenue)}</strong></dd>
         </dl>
