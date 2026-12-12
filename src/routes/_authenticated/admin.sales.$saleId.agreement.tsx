@@ -160,6 +160,17 @@ function AgreementPage() {
     qc.invalidateQueries({ queryKey: ["biz", "agreement-status", saleId] });
   }
 
+  /** Keeps your signature for every agreement, so it only needs uploading once. */
+  async function rememberSignature(image: string | null) {
+    setSignature(image);
+    const { error } = await (supabase as any)
+      .from("business_info")
+      .upsert({ id: 1, signature_image: image, updated_at: new Date().toISOString() }, { onConflict: "id" });
+    if (error) return setMessage("Your signature is on this agreement, but it could not be saved for next time.");
+    setMessage(image ? "Signature saved. It will be on every agreement from now on." : "Signature removed.");
+    qc.invalidateQueries({ queryKey: ["biz", "business-info"] });
+  }
+
   async function saveDefaults() {
     const { error } = await (supabase as any).from("business_info").upsert(
       {
@@ -420,7 +431,7 @@ function AgreementPage() {
               Show my signature on the agreement
             </label>
             <label className="adm-wide">
-              Upload your signature (a photo or scan on white or see-through background)
+              {signature ? "Replace your signature" : "Upload your signature (a photo or scan on white or see-through background)"}
               <input
                 type="file"
                 accept="image/*"
@@ -429,8 +440,9 @@ function AgreementPage() {
                   e.target.value = "";
                   if (!file) return;
                   try {
-                    setSignature(await signatureFromFile(file));
+                    const image = await signatureFromFile(file);
                     set("includeSignature", true);
+                    await rememberSignature(image);
                   } catch {
                     setMessage("That picture could not be used. Please try a JPG or PNG.");
                   }
@@ -440,7 +452,8 @@ function AgreementPage() {
             {signature ? (
               <div className="adm-wide">
                 <img src={signature} alt="Your signature" style={{ maxHeight: 70, background: "#fff", border: "1px solid var(--adm-line)", padding: 4 }} />
-                <button type="button" className="admin-link" onClick={() => setSignature(null)}>Remove signature</button>
+                <button type="button" className="admin-link" onClick={() => rememberSignature(null)}>Remove signature</button>
+                <span className="adm-hint" style={{ marginLeft: 8 }}>Saved. You don't need to upload it again.</span>
               </div>
             ) : null}
             <p className="adm-hint adm-wide">The client's signature and date stay blank for them to complete.</p>
