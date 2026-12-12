@@ -19,7 +19,8 @@ import {
   setMediaFlags,
   syncEventMedia,
 } from "@/lib/media.functions";
-import { MEDIA_CATEGORIES, type MediaCategory } from "@/lib/gallery/types";
+import { supabase } from "@/integrations/supabase/client";
+import { MEDIA_CATEGORIES, type DriveCategory, type MediaCategory } from "@/lib/gallery/types";
 
 export const Route = createFileRoute("/_authenticated/admin/gallery/$eventId")({
   head: () => ({
@@ -34,13 +35,27 @@ export const Route = createFileRoute("/_authenticated/admin/gallery/$eventId")({
   component: ManageGalleryPage,
 });
 
-const FOLDER_LABEL: Record<MediaCategory, string> = {
+const FOLDER_LABEL: Record<DriveCategory, string> = {
   gif: "GIFs folder",
   digitals: "Prints folder",
   singles: "Solo Shots folder",
 };
 
-const FOLDER_COLUMN: Record<MediaCategory, string> = {
+const DRIVE_TABS = MEDIA_CATEGORIES.filter((tab) => tab.key !== "receipts") as { key: DriveCategory; label: string }[];
+
+/** Width and height of a picture, so the gallery can lay it out before it loads. */
+async function pictureSize(file: File): Promise<{ width: number | null; height: number | null }> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return size;
+  } catch {
+    return { width: null, height: null };
+  }
+}
+
+const FOLDER_COLUMN: Record<DriveCategory, string> = {
   digitals: "digitals_folder_id",
   singles: "singles_folder_id",
   gif: "gif_folder_id",
@@ -52,6 +67,61 @@ function ManageGalleryPage() {
   const [category, setCategory] = useState<MediaCategory>("digitals");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+
+  /** Uploads receipt photobooth soft copies straight from your computer. */
+  async function uploadReceipts(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (list.length === 0) return setNotice("Please choose picture files (JPG or PNG).");
+    let done = 0;
+    let failed = 0;
+    for (const file of list) {
+      setUploadProgress(`Uploading ${done + failed + 1} of ${list.length}…`);
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const path = `${eventId}/receipts/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("event-uploads")
+        .upload(path, file, { contentType: file.type, cacheControl: "31536000" });
+      if (upErr) {
+        failed += 1;
+        continue;
+      }
+      const publicUrl = supabase.storage.from("event-uploads").getPublicUrl(path).data.publicUrl;
+      const size = await pictureSize(file);
+      const { error: rowErr } = await (supabase as any).from("media_items").insert({
+        event_id: eventId,
+        category: "receipts",
+        drive_file_id: path,
+        name: file.name,
+        mime_type: file.type,
+        width: size.width,
+        height: size.height,
+        full_url: publicUrl,
+        is_gif: file.type === "image/gif",
+        source: "upload",
+        published: true,
+        download_enabled: true,
+        drive_created_at: new Date().toISOString(),
+      });
+      if (rowErr) failed += 1;
+      else done += 1;
+    }
+    setUploadProgress(null);
+    // Show the Receipts tab to guests once something is in it.
+    if (done > 0 && !(overview.data as any)?.event?.receipts_enabled) {
+      try {
+        await setEventCategoryEnabled({ data: { eventId, category: "receipts", enabled: true } });
+      } catch {
+        /* the tab can still be switched on under Public categories */
+      }
+    }
+    setNotice(
+      `${done} receipt${done === 1 ? "" : "s"} uploaded and published.` +
+        (failed > 0 ? ` ${failed} could not be uploaded; please try those again.` : ""),
+    );
+    refresh();
+  }
 
   const overview = useQuery({
     queryKey: ["admin-gallery", eventId],
@@ -249,7 +319,7 @@ function ManageGalleryPage() {
       <section className="admin-panel">
         <h2>Google Drive folders</h2>
         <div className="admin-folders">
-          {MEDIA_CATEGORIES.map((tab) => (
+          {DRIVE_TABS.map((tab) => (
             <div className="admin-folder" key={tab.key}>
               <span>{FOLDER_LABEL[tab.key]}</span>
               <strong className={event[FOLDER_COLUMN[tab.key]] ? "is-on" : undefined}>
@@ -518,9 +588,36 @@ function ManageGalleryPage() {
           </button>
         </div>
 
+        {category === "receipts" ? (
+          <div className="admin-panel" style={{ margin: "12px 0", padding: 16, border: "1px dashed var(--border)" }}>
+            <strong>Upload receipt photobooth soft copies</strong>
+            <p className="adm-hint" style={{ margin: "4px 0 10px" }}>
+              Pick one or many pictures from your computer. They go straight into this event's Receipts tab, published and
+              downloadable for guests.
+            </p>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={uploadProgress !== null}
+              onChange={(e) => {
+                const picked = e.target.files;
+                void uploadReceipts(picked).finally(() => {
+                  e.target.value = "";
+                });
+              }}
+            />
+            {uploadProgress ? <p className="adm-hint">{uploadProgress}</p> : null}
+          </div>
+        ) : null}
+
         {media.isPending ? <p>Loading files…</p> : null}
         {!media.isPending && rows.length === 0 ? (
-          <p>No files here. Use "Check for new files" after uploading to Google Drive.</p>
+          <p>
+            {category === "receipts"
+              ? "No receipts yet. Upload them above."
+              : 'No files here. Use "Check for new files" after uploading to Google Drive.'}
+          </p>
         ) : null}
 
         <div className="admin-media-list">
@@ -542,7 +639,7 @@ function ManageGalleryPage() {
                 />
               ) : (
                 <img
-                  src={row.thumb_url ?? `/api/public/memory-media?id=${row.id}`}
+                  src={row.thumb_url ?? (row.source === "upload" ? row.full_url : null) ?? `/api/public/memory-media?id=${row.id}`}
                   alt=""
                   loading="lazy"
                   decoding="async"

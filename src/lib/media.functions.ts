@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { MediaCategory } from "./gallery/types";
 
-const CATEGORIES = ["digitals", "gif", "singles"] as const;
+const CATEGORIES = ["digitals", "gif", "singles", "receipts"] as const;
 
 type Ctx = { supabase: any; userId: string };
 
@@ -48,7 +48,7 @@ export const adminGetEvent = createServerFn({ method: "GET" })
       downloadsOn: 0,
       downloadsOff: 0,
       samples: 0,
-      byCategory: { digitals: 0, gif: 0, singles: 0 } as Record<MediaCategory, number>,
+      byCategory: { digitals: 0, gif: 0, singles: 0, receipts: 0 } as Record<MediaCategory, number>,
     };
     for (const row of rows ?? []) {
       if (row.published) stats.published += 1;

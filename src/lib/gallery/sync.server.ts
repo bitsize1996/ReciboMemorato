@@ -5,7 +5,7 @@ import {
   listDriveSubfolders,
   listOtherDriveFiles,
 } from "./drive.server";
-import type { MediaCategory } from "./types";
+import type { DriveCategory as MediaCategory } from "./types";
 
 // Reads an event's Google Drive folders and records files we haven't seen.
 // Used by the admin "Check for new files" button, by the automatic refresh

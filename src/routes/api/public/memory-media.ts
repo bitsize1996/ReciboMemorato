@@ -40,6 +40,11 @@ export const Route = createFileRoute("/api/public/memory-media")({
 
         // Placeholder sample media lives on a public URL already.
         if (media.source !== "drive" && media.full_url) {
+          // Files uploaded in the admin: ask storage to send them as a download when wanted.
+          if (wantsDownload && media.source === "upload") {
+            const sep = media.full_url.includes("?") ? "&" : "?";
+            return Response.redirect(`${media.full_url}${sep}download=${encodeURIComponent(media.name ?? "receipt")}`, 302);
+          }
           return Response.redirect(media.full_url, 302);
         }
 

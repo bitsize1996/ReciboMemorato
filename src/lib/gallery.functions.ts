@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import type { GalleryEvent, MediaCategory, MediaItem, MediaPage } from "./gallery/types";
 
-const CATEGORIES = ["digitals", "gif", "singles"] as const;
+const CATEGORIES = ["digitals", "gif", "singles", "receipts"] as const;
 const PAGE_SIZE = 24;
 
 const EVENT_FIELDS =
@@ -18,6 +18,7 @@ interface EventRowLite {
   digitals_enabled: boolean;
   gif_enabled: boolean;
   singles_enabled: boolean;
+  receipts_enabled?: boolean | null;
   category_id?: string | null;
   cover_position?: string | null;
   tags?: string[] | null;
@@ -54,7 +55,8 @@ async function queryPublishedEvents(supabase: any, slug: string | null) {
       : base.order("sort_order", { ascending: false }).order("event_date", { ascending: false });
   };
   // Newer columns only exist once their setup has been run; fall back step by step.
-  let result = await run(`${EVENT_FIELDS}, category_id, cover_position, tags`);
+  let result = await run(`${EVENT_FIELDS}, category_id, cover_position, tags, receipts_enabled`);
+  if (result.error) result = await run(`${EVENT_FIELDS}, category_id, cover_position, tags`);
   if (result.error) result = await run(`${EVENT_FIELDS}, category_id, cover_position`);
   if (result.error) result = await run(`${EVENT_FIELDS}, category_id`);
   if (result.error) result = await run(EVENT_FIELDS);
@@ -66,6 +68,7 @@ function toGalleryEvent(row: EventRowLite, categories: CategoryMap = new Map()):
     digitals: row.digitals_enabled,
     gif: row.gif_enabled,
     singles: row.singles_enabled,
+    receipts: row.receipts_enabled === true,
   };
   return {
     id: row.id,

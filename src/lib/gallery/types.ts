@@ -1,9 +1,12 @@
-export type MediaCategory = "digitals" | "gif" | "singles";
+export type MediaCategory = "digitals" | "gif" | "singles" | "receipts";
+/** Tabs filled from Google Drive folders (Receipts are uploaded in the admin instead). */
+export type DriveCategory = Exclude<MediaCategory, "receipts">;
 
 export const MEDIA_CATEGORIES: { key: MediaCategory; label: string }[] = [
   { key: "digitals", label: "Prints" },
   { key: "gif", label: "GIFs" },
   { key: "singles", label: "Solo Shots" },
+  { key: "receipts", label: "Receipts" },
 ];
 
 export interface MediaItem {
