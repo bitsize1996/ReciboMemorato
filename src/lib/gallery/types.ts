@@ -70,6 +70,7 @@ export function formatReceiptDate(value: string | null): string {
 
 export const EVENT_TAGS: { key: string; label: string }[] = [
   { key: "photobooth", label: "Photobooth" },
+  { key: "receipt", label: "Receipt photobooth" },
   { key: "instax", label: "Instax printing" },
   { key: "sintra", label: "Sintra board" },
   { key: "popup", label: "Pop-up" },
