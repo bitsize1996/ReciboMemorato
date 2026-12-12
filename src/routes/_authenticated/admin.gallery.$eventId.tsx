@@ -35,9 +35,9 @@ export const Route = createFileRoute("/_authenticated/admin/gallery/$eventId")({
 });
 
 const FOLDER_LABEL: Record<MediaCategory, string> = {
-  gif: "Animated folder",
+  gif: "GIFs folder",
   digitals: "Prints folder",
-  singles: "Single Photos folder",
+  singles: "Solo Shots folder",
 };
 
 const FOLDER_COLUMN: Record<MediaCategory, string> = {
@@ -74,7 +74,7 @@ function ManageGalleryPage() {
     onSuccess: (result) => {
       const headline =
         result.foldersFound === 0
-          ? "We couldn't find folders named Animated, Prints or Single Photos in that Google Drive folder. Check the folder names, or use \"Edit folder links\" to paste each folder's link."
+          ? "We couldn't find folders named GIFs, Prints or Solo Shots in that Google Drive folder. Check the folder names, or use \"Edit folder links\" to paste each folder's link."
           : result.added === 0
             ? "No new files found."
             : (overview.data as any)?.event?.auto_publish === true

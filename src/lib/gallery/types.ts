@@ -2,8 +2,8 @@ export type MediaCategory = "digitals" | "gif" | "singles";
 
 export const MEDIA_CATEGORIES: { key: MediaCategory; label: string }[] = [
   { key: "digitals", label: "Prints" },
-  { key: "gif", label: "Animated" },
-  { key: "singles", label: "Single Photos" },
+  { key: "gif", label: "GIFs" },
+  { key: "singles", label: "Solo Shots" },
 ];
 
 export interface MediaItem {

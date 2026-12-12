@@ -49,7 +49,7 @@ const EMPTY: EventInput = {
 };
 
 const FOLDER_FIELDS: [keyof EventInput, string][] = [
-  ["drive_folder_id", "MAIN EVENT folder link (we find Animated, Prints and Single Photos inside it)"],
+  ["drive_folder_id", "MAIN EVENT folder link (we find the GIFs, Prints and Solo Shots folders inside it)"],
   ["gif_folder_id", "ANIMATED folder link (optional)"],
   ["digitals_folder_id", "PRINTS folder link (optional)"],
   ["singles_folder_id", "SINGLE PHOTOS folder link (optional)"],

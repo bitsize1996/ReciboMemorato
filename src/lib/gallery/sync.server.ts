@@ -21,15 +21,15 @@ const FOLDER_COLUMN: Record<MediaCategory, string> = {
 
 // Words that identify each tab's Drive sub-folder (matched anywhere in the name).
 const FOLDER_KEYWORDS: Record<MediaCategory, string[]> = {
-  gif: ["animat", "gif"],
+  gif: ["gif", "animat", "video", "boomerang"],
   digitals: ["print", "digital"],
-  singles: ["single"],
+  singles: ["solo", "single"],
 };
 
 const LABEL: Record<MediaCategory, string> = {
-  gif: "Animated",
+  gif: "GIFs",
   digitals: "Prints",
-  singles: "Single Photos",
+  singles: "Solo Shots",
 };
 
 function normalizeName(value: string): string {
@@ -145,7 +145,7 @@ export async function syncEventFromDrive(
     let folderId = (event[FOLDER_COLUMN[category]] as string | null) || null;
     let files: Awaited<ReturnType<typeof listAllDriveFiles>> | null = null;
     let learnedId: string | null = null;
-    // The Animated tab also accepts videos (MP4, MOV…).
+    // The GIFs tab also accepts videos (MP4, MOV…).
     const listOptions = { includeVideos: category === "gif" };
 
     // A saved folder link that no longer works falls back to the main folder.
@@ -254,7 +254,7 @@ export async function syncEventFromDrive(
         const others = await listOtherDriveFiles(folderId);
         report.push(
           others.length > 0
-            ? `${label}: no photos or videos, but ${others.length} other file${others.length === 1 ? "" : "s"} found (for example "${others[0]!.name}"). Only images (JPG, PNG, GIF, WebP) and, in Animated, videos can be shown.`
+            ? `${label}: no photos or videos, but ${others.length} other file${others.length === 1 ? "" : "s"} found (for example "${others[0]!.name}"). Only images (JPG, PNG, GIF, WebP) and, in GIFs, videos can be shown.`
             : `${label}: folder could not be checked, so nothing was changed`,
         );
       }
