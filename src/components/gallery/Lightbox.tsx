@@ -127,7 +127,7 @@ export function Lightbox({ items, index, onIndexChange, onClose }: LightboxProps
                 style={{
                   filter: "blur(2px)",
                   height: "80svh",
-                  aspectRatio: item.width && item.height ? `${item.width} / ${item.height}` : undefined,
+                  aspectRatio: item.width && item.height ? `${item.width} / ${item.height}` : "3 / 2",
                 }}
               />
             ) : null}

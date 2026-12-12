@@ -33,7 +33,12 @@ function arrange(items: MediaItem[], columns: number) {
 
 function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
   const [loaded, setLoaded] = useState(false);
-  const aspect = `${item.width ?? 3} / ${item.height ?? 4}`;
+  // Use the real shape of the picture once it has loaded; before that, the saved size
+  // (or landscape, which most booth photos are) keeps the space steady.
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const w = natural?.w ?? item.width ?? 3;
+  const h = natural?.h ?? item.height ?? 2;
+  const aspect = `${w} / ${h}`;
   return (
     <button type="button" className="media-tile" onClick={onOpen} aria-label={`Open ${item.name}`} style={{ aspectRatio: aspect }}>
       {item.isVideo ? (
@@ -43,7 +48,11 @@ function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
           playsInline
           preload="metadata"
           aria-label={item.name}
-          onLoadedData={() => setLoaded(true)}
+          onLoadedData={(e) => {
+            const v = e.currentTarget;
+            if (v.videoWidth && v.videoHeight) setNatural({ w: v.videoWidth, h: v.videoHeight });
+            setLoaded(true);
+          }}
           style={{
             display: "block",
             width: "100%",
@@ -60,9 +69,11 @@ function Tile({ item, onOpen }: { item: MediaItem; onOpen: () => void }) {
           alt={item.name}
           loading="lazy"
           decoding="async"
-          width={item.width ?? undefined}
-          height={item.height ?? undefined}
-          onLoad={() => setLoaded(true)}
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth && img.naturalHeight) setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+            setLoaded(true);
+          }}
           style={{ width: "100%", height: "100%", objectFit: "cover", opacity: loaded ? 1 : 0, transition: "opacity .4s ease" }}
         />
       )}
